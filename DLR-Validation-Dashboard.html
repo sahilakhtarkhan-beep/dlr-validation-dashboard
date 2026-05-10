@@ -1,0 +1,831 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>sGTM Migration — DLR Validation Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f0f2f5;
+            color: #333;
+            min-height: 100vh;
+        }
+        .header {
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            color: white;
+            padding: 24px 40px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .header h1 { font-size: 22px; font-weight: 600; }
+        .header .date-badge {
+            background: rgba(255,255,255,0.15);
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 14px;
+        }
+        .container { max-width: 1400px; margin: 0 auto; padding: 30px 40px; }
+        .upload-section {
+            background: white;
+            border-radius: 12px;
+            padding: 40px;
+            text-align: center;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+            margin-bottom: 30px;
+        }
+        .upload-section h2 { margin-bottom: 12px; color: #1a1a2e; }
+        .upload-section p { color: #666; margin-bottom: 20px; }
+        .upload-btn {
+            display: inline-block;
+            background: #4361ee;
+            color: white;
+            padding: 12px 28px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 15px;
+            font-weight: 500;
+            transition: background 0.2s;
+        }
+        .upload-btn:hover { background: #3a56d4; }
+        #fileInput { display: none; }
+        .file-info { margin-top: 12px; color: #888; font-size: 13px; }
+        .summary-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 16px;
+            margin-bottom: 30px;
+        }
+        .summary-card {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            text-align: center;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+        }
+        .summary-card .count { font-size: 32px; font-weight: 700; }
+        .summary-card .label { font-size: 13px; color: #666; margin-top: 4px; }
+        .card-pass .count { color: #10b981; }
+        .card-fail .count { color: #ef4444; }
+        .card-na .count { color: #9ca3af; }
+        .card-review .count { color: #f59e0b; }
+        .card-total .count { color: #4361ee; }
+        .label-section {
+            background: white;
+            border-radius: 12px;
+            padding: 24px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+        }
+        .label-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 16px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid #eee;
+        }
+        .label-header h3 { font-size: 16px; color: #1a1a2e; }
+        .label-stats { display: flex; gap: 16px; flex-wrap: wrap; }
+        .stat-badge {
+            padding: 4px 12px;
+            border-radius: 16px;
+            font-size: 13px;
+            font-weight: 600;
+        }
+        .badge-pass { background: #d1fae5; color: #065f46; }
+        .badge-fail { background: #fee2e2; color: #991b1b; }
+        .badge-na { background: #f3f4f6; color: #4b5563; }
+        .badge-review { background: #fef3c7; color: #92400e; }
+        .progress-bar {
+            height: 8px;
+            background: #f3f4f6;
+            border-radius: 4px;
+            overflow: hidden;
+            display: flex;
+        }
+        .progress-pass { background: #10b981; }
+        .progress-fail { background: #ef4444; }
+        .progress-na { background: #d1d5db; }
+        .progress-review { background: #f59e0b; }
+        .chart-section {
+            background: white;
+            border-radius: 12px;
+            padding: 24px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+        }
+        .chart-container { max-width: 700px; margin: 0 auto; }
+        .action-bar { display: flex; gap: 12px; margin-bottom: 24px; flex-wrap: wrap; }
+        .action-btn {
+            background: #4361ee;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: background 0.2s;
+        }
+        .action-btn:hover { background: #3a56d4; }
+        .action-btn.secondary {
+            background: white;
+            color: #4361ee;
+            border: 1px solid #4361ee;
+        }
+        .action-btn.secondary:hover { background: #f0f4ff; }
+        .owner-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 16px;
+            margin-top: 20px;
+        }
+        .owner-card {
+            background: #f8fafc;
+            border-radius: 8px;
+            padding: 16px;
+            border: 1px solid #e2e8f0;
+        }
+        .owner-card h4 { margin-bottom: 10px; color: #1a1a2e; }
+        .owner-table { width: 100%; font-size: 13px; }
+        .owner-table th { text-align: left; padding: 4px 8px; color: #666; font-weight: 500; }
+        .owner-table td { padding: 4px 8px; }
+        .toast {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            background: #1a1a2e;
+            color: white;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-size: 14px;
+            opacity: 0;
+            transition: opacity 0.3s;
+            z-index: 1000;
+        }
+        .toast.show { opacity: 1; }
+        .hidden { display: none; }
+        .filter-bar {
+            display: flex;
+            gap: 16px;
+            align-items: center;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            background: white;
+            padding: 16px 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+        }
+        .filter-group { display: flex; align-items: center; gap: 8px; }
+        .filter-group label { font-size: 13px; font-weight: 600; color: #555; white-space: nowrap; }
+        .filter-group select {
+            padding: 8px 12px;
+            border-radius: 6px;
+            border: 1px solid #ddd;
+            font-size: 14px;
+            min-width: 160px;
+        }
+        /* Issue Details Table */
+        .issue-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+            margin-top: 12px;
+        }
+        .issue-table th {
+            text-align: left;
+            padding: 8px 10px;
+            background: #f8fafc;
+            color: #555;
+            font-weight: 600;
+            border-bottom: 2px solid #e2e8f0;
+        }
+        .issue-table td {
+            padding: 8px 10px;
+            border-bottom: 1px solid #f0f0f0;
+            vertical-align: top;
+        }
+        .issue-table tr:hover { background: #f8fafc; }
+        .status-pill {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 10px;
+            font-size: 11px;
+            font-weight: 600;
+        }
+        .status-pass { background: #d1fae5; color: #065f46; }
+        .status-fail { background: #fee2e2; color: #991b1b; }
+        .status-na { background: #f3f4f6; color: #4b5563; }
+        .status-review { background: #fef3c7; color: #92400e; }
+        .comment-text { color: #666; font-size: 12px; max-width: 400px; }
+        .toggle-details {
+            background: none;
+            border: 1px solid #ddd;
+            padding: 4px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+            color: #4361ee;
+            margin-top: 8px;
+        }
+        .toggle-details:hover { background: #f0f4ff; }
+        .remaining-card {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 12px 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .remaining-card .rc-label { font-size: 13px; font-weight: 600; color: #1a1a2e; }
+        .remaining-card .rc-count { font-size: 13px; color: #555; }
+        .remaining-card .rc-count strong { color: #ef4444; font-size: 15px; }
+        .remaining-card.all-done { border-color: #10b981; background: #ecfdf5; }
+        .remaining-card.all-done .rc-count strong { color: #10b981; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>📋 sGTM Migration — DLR Validation Dashboard</h1>
+        <div class="date-badge" id="dateBadge">Upload sheet to begin</div>
+    </div>
+
+    <div class="container">
+        <div class="upload-section" id="uploadSection">
+            <h2>Upload Validation Sheet</h2>
+            <p>Upload your daily CSV or Excel file to generate the summary report</p>
+            <label class="upload-btn" for="fileInput">📂 Choose File</label>
+            <input type="file" id="fileInput" accept=".csv,.xlsx,.xls">
+            <div class="file-info">Supports .csv, .xlsx, .xls files</div>
+        </div>
+
+        <div id="dashboardContent" class="hidden">
+            <div class="action-bar">
+                <button class="action-btn" onclick="copyToClipboard()">📋 Copy Summary to Clipboard</button>
+                <button class="action-btn" onclick="downloadAsImage()">📸 Download as Image</button>
+                <button class="action-btn secondary" onclick="document.getElementById('fileInput').click()">🔄 Upload New Sheet</button>
+            </div>
+
+            <!-- Filters -->
+            <div class="filter-bar">
+                <div class="filter-group">
+                    <label>📅 Select Validation Date:</label>
+                    <select id="dateFilter" onchange="applyFilters()" title="Choose which date's validation results to view"></select>
+                </div>
+                <div class="filter-group">
+                    <label>🏷️ Label:</label>
+                    <select id="labelFilter" onchange="applyFilters()"></select>
+                </div>
+                <div class="filter-group">
+                    <label>👤 Owner:</label>
+                    <select id="ownerFilter" onchange="applyFilters()">
+                        <option value="all">All Owners</option>
+                    </select>
+                </div>
+                <div class="filter-group">
+                    <label>🔍 Search Tag:</label>
+                    <input type="text" id="tagSearch" placeholder="Type tag name..." oninput="applyFilters()" style="padding:8px 12px;border-radius:6px;border:1px solid #ddd;font-size:14px;min-width:200px;">
+                </div>
+            </div>
+
+            <div class="summary-grid" id="summaryCards"></div>
+
+            <!-- Remaining Tags Overview -->
+            <div class="label-section" id="remainingOverview" style="margin-bottom:20px;">
+                <div class="label-header">
+                    <h3>⏳ Remaining Tags for Validation (All Labels)</h3>
+                </div>
+                <div id="remainingGrid" style="display:grid;grid-template-columns:repeat(auto-fit, minmax(220px, 1fr));gap:12px;"></div>
+            </div>
+
+            <div class="chart-section">
+                <h3 style="margin-bottom:16px;">Label-wise Pass Rate</h3>
+                <div class="chart-container">
+                    <canvas id="labelChart"></canvas>
+                </div>
+            </div>
+
+            <div id="labelBreakdown"></div>
+
+            <h3 style="margin: 24px 0 12px;">👤 Owner-wise Breakdown</h3>
+            <div class="owner-grid" id="ownerBreakdown"></div>
+        </div>
+    </div>
+
+    <div class="toast" id="toast">Copied to clipboard!</div>
+
+    <script>
+        let parsedData = null;
+        let chartInstance = null;
+
+        const LABELS = [
+            'Sportingbet CO ZA', 'BWIN ES', 'BWIN IT', 'Bwin PT', 'Bwin GR', 'Bwin CO',
+            'Sports Interaction', 'Gioco Digitale', 'Sportingbet GR', 'Bwin FR',
+            'OneParty ES', 'Bwin Ontario', 'OneParty Ontario', 'Partypoker FR'
+        ];
+
+        const LABEL_COL_START = 4;
+        const COLS_PER_LABEL = 4;
+
+        document.getElementById('fileInput').addEventListener('change', handleFile);
+
+        function handleFile(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(evt) {
+                const data = new Uint8Array(evt.target.result);
+                // cellDates: true tells SheetJS to convert date serials to JS Date objects
+                const workbook = XLSX.read(data, { type: 'array', cellDates: true });
+                let sheetName = workbook.SheetNames.find(s =>
+                    s.toLowerCase().includes('all tags') || s.toLowerCase().includes('validation')
+                ) || workbook.SheetNames[0];
+                const sheet = workbook.Sheets[sheetName];
+                // dateNF forces date format; raw:false ensures formatted output
+                const json = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '', raw: false, dateNF: 'dd/mm/yyyy' });
+                processData(json);
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        function excelDateToString(serial) {
+            // Handle if already a proper string date like "08/05/2026" (DD/MM/YYYY)
+            if (typeof serial === 'string') {
+                // Check if it's already in dd/mm/yyyy format
+                const match = serial.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+                if (match) return serial;
+                // Check if SheetJS returned it as mm/dd/yyyy or other format
+                const match2 = serial.match(/^(\d{4})-(\d{2})-(\d{2})/);
+                if (match2) {
+                    // yyyy-mm-dd format -> dd/mm/yyyy
+                    return `${match2[3]}/${match2[2]}/${match2[1]}`;
+                }
+                return serial;
+            }
+            // Handle JS Date object
+            if (serial instanceof Date) {
+                const day = String(serial.getDate()).padStart(2, '0');
+                const month = String(serial.getMonth() + 1).padStart(2, '0');
+                const year = serial.getFullYear();
+                return `${day}/${month}/${year}`;
+            }
+            // Convert Excel serial number to date
+            const num = parseFloat(serial);
+            if (isNaN(num) || num < 1) return '';
+            // Excel epoch is Jan 1, 1900. Serial 1 = Jan 1, 1900.
+            // But Excel has a bug treating 1900 as leap year, so subtract 2 for dates after Feb 28, 1900
+            const excelEpoch = new Date(1899, 11, 30); // Dec 30, 1899
+            const date = new Date(excelEpoch.getTime() + Math.round(num) * 86400000);
+            const day = String(date.getDate()).padStart(2, '0');
+            const month = String(date.getMonth() + 1).padStart(2, '0');
+            const year = date.getFullYear();
+            return `${day}/${month}/${year}`;
+        }
+
+        function formatDate(dateStr) {
+            // Input is DD/MM/YYYY format
+            const parts = dateStr.split('/');
+            if (parts.length !== 3) return dateStr;
+            const day = parseInt(parts[0]);   // DD
+            const month = parseInt(parts[1]) - 1; // MM (0-indexed)
+            const year = parseInt(parts[2]);  // YYYY
+            const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+            const suffix = (day === 1 || day === 21 || day === 31) ? 'st' :
+                           (day === 2 || day === 22) ? 'nd' :
+                           (day === 3 || day === 23) ? 'rd' : 'th';
+            return `${day}${suffix} ${months[month]} ${year}`;
+        }
+
+        function processData(rows) {
+            if (rows.length < 3) return;
+            const dataRows = rows.slice(2);
+            const dates = new Set();
+            const owners = new Set();
+            const records = [];
+            const totalTagsPerLabel = {};
+            const validatedTagsPerLabel = {};
+
+            LABELS.forEach(l => { totalTagsPerLabel[l] = 0; validatedTagsPerLabel[l] = new Set(); });
+
+            dataRows.forEach((row) => {
+                const tagName = (row[1] || '').toString().trim();
+                const owner = (row[2] || '').toString().trim();
+                if (!tagName) return;
+                if (owner) owners.add(owner);
+
+                LABELS.forEach((label, idx) => {
+                    const colStart = LABEL_COL_START + (idx * COLS_PER_LABEL);
+                    const status = (row[colStart] || '').toString().trim().toUpperCase();
+                    const rawDate = row[colStart + 1];
+                    const startDate = excelDateToString(rawDate);
+                    const comment = (row[colStart + 3] || '').toString().trim();
+
+                    totalTagsPerLabel[label]++;
+
+                    // Tag is validated if it has a status (regardless of date)
+                    if (status) {
+                        validatedTagsPerLabel[label].add(tagName);
+                    }
+
+                    // Only add to filterable records if it has both status and date
+                    if (startDate && status) {
+                        dates.add(startDate);
+                        records.push({ tagName, owner, label, status, startDate, comment });
+                    }
+                });
+            });
+
+            const validatedCountPerLabel = {};
+            LABELS.forEach(l => { validatedCountPerLabel[l] = validatedTagsPerLabel[l].size; });
+
+            parsedData = {
+                records,
+                dates: Array.from(dates).sort((a, b) => {
+                    // DD/MM/YYYY format - parse correctly
+                    const [da, ma, ya] = a.split('/').map(Number);
+                    const [db, mb, yb] = b.split('/').map(Number);
+                    return new Date(yb, mb-1, db) - new Date(ya, ma-1, da);
+                }),
+                owners: Array.from(owners),
+                totalTagsPerLabel,
+                validatedCountPerLabel
+            };
+
+            populateFilters();
+            applyFilters();
+            document.getElementById('uploadSection').style.display = 'none';
+            document.getElementById('dashboardContent').classList.remove('hidden');
+        }
+
+        function formatDate(dateStr) {
+            // Convert dd/mm/yyyy to readable format like "8th May 2026"
+            const parts = dateStr.split('/');
+            if (parts.length !== 3) return dateStr;
+            const day = parseInt(parts[0]);
+            const month = parseInt(parts[1]) - 1;
+            const year = parseInt(parts[2]);
+            const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+            const suffix = (day === 1 || day === 21 || day === 31) ? 'st' :
+                           (day === 2 || day === 22) ? 'nd' :
+                           (day === 3 || day === 23) ? 'rd' : 'th';
+            return `${day}${suffix} ${months[month]} ${year}`;
+        }
+
+        function populateFilters() {
+            // Date filter with clear readable format
+            const dateSelect = document.getElementById('dateFilter');
+            dateSelect.innerHTML = '<option value="all">📅 Show All Dates</option>';
+            // Sort dates newest first for easier selection (DD/MM/YYYY format)
+            const sortedDates = [...parsedData.dates].sort((a, b) => {
+                const [da, ma, ya] = a.split('/').map(Number);
+                const [db, mb, yb] = b.split('/').map(Number);
+                return new Date(yb, mb-1, db) - new Date(ya, ma-1, da);
+            });
+            sortedDates.forEach((d, idx) => {
+                const label = idx === 0 ? `${formatDate(d)} (Latest)` : formatDate(d);
+                dateSelect.innerHTML += `<option value="${d}">${label}</option>`;
+            });
+            // Auto-select latest date
+            if (sortedDates.length > 0) {
+                dateSelect.value = sortedDates[0];
+            }
+
+            // Label filter
+            const labelSelect = document.getElementById('labelFilter');
+            labelSelect.innerHTML = '<option value="all">All Labels</option>';
+            LABELS.forEach(l => {
+                labelSelect.innerHTML += `<option value="${l}">${l}</option>`;
+            });
+
+            // Owner filter
+            const ownerSelect = document.getElementById('ownerFilter');
+            ownerSelect.innerHTML = '<option value="all">All Owners</option>';
+            parsedData.owners.forEach(o => {
+                ownerSelect.innerHTML += `<option value="${o}">${o}</option>`;
+            });
+        }
+
+        function applyFilters() {
+            const dateVal = document.getElementById('dateFilter').value;
+            const labelVal = document.getElementById('labelFilter').value;
+            const ownerVal = document.getElementById('ownerFilter').value;
+            const tagSearch = document.getElementById('tagSearch').value.trim().toLowerCase();
+
+            let filtered = parsedData.records;
+            if (dateVal !== 'all') filtered = filtered.filter(r => r.startDate === dateVal);
+            if (labelVal !== 'all') filtered = filtered.filter(r => r.label === labelVal);
+            if (ownerVal !== 'all') filtered = filtered.filter(r => r.owner === ownerVal);
+            if (tagSearch) filtered = filtered.filter(r => r.tagName.toLowerCase().includes(tagSearch));
+
+            document.getElementById('dateBadge').textContent = dateVal !== 'all' ? `📅 ${formatDate(dateVal)}` : '📅 All Dates';
+            renderDashboard(filtered);
+        }
+
+        function renderDashboard(records) {
+            let totalPass = 0, totalFail = 0, totalNA = 0, totalReview = 0;
+            const labelData = {};
+            const labelRecords = {};
+            const ownerData = {};
+
+            records.forEach(r => {
+                if (!labelData[r.label]) labelData[r.label] = { PASS: 0, FAIL: 0, NA: 0, REVIEW: 0, total: 0 };
+                if (!labelRecords[r.label]) labelRecords[r.label] = [];
+                if (!ownerData[r.owner]) ownerData[r.owner] = {};
+                if (!ownerData[r.owner][r.label]) ownerData[r.owner][r.label] = { PASS: 0, FAIL: 0, NA: 0, REVIEW: 0, total: 0 };
+
+                labelData[r.label].total++;
+                labelRecords[r.label].push(r);
+                ownerData[r.owner][r.label].total++;
+
+                if (r.status === 'PASS') {
+                    totalPass++; labelData[r.label].PASS++; ownerData[r.owner][r.label].PASS++;
+                } else if (r.status === 'FAIL') {
+                    totalFail++; labelData[r.label].FAIL++; ownerData[r.owner][r.label].FAIL++;
+                } else if (r.status === 'NA') {
+                    totalNA++; labelData[r.label].NA++; ownerData[r.owner][r.label].NA++;
+                } else if (r.status === 'REVIEW') {
+                    totalReview++; labelData[r.label].REVIEW++; ownerData[r.owner][r.label].REVIEW++;
+                }
+            });
+
+            const total = totalPass + totalFail + totalNA + totalReview;
+            const passRate = (totalPass + totalFail) > 0
+                ? ((totalPass / (totalPass + totalFail)) * 100).toFixed(1) : '0.0';
+
+            document.getElementById('summaryCards').innerHTML = `
+                <div class="summary-card card-total"><div class="count">${total}</div><div class="label">Total Checks</div></div>
+                <div class="summary-card card-pass"><div class="count">${totalPass}</div><div class="label">✅ Passed</div></div>
+                <div class="summary-card card-fail"><div class="count">${totalFail}</div><div class="label">❌ Failed</div></div>
+                <div class="summary-card card-na"><div class="count">${totalNA}</div><div class="label">⬜ NA</div></div>
+                <div class="summary-card card-review"><div class="count">${totalReview}</div><div class="label">🔍 Review</div></div>
+                <div class="summary-card"><div class="count" style="color:#4361ee">${passRate}%</div><div class="label">📈 Pass Rate</div></div>
+            `;
+
+            // Remaining Tags Overview (always shows all labels)
+            let remainingHTML = '';
+            LABELS.forEach(label => {
+                const totalTags = parsedData.totalTagsPerLabel[label];
+                const validated = parsedData.validatedCountPerLabel[label];
+                const remaining = totalTags - validated;
+                const allDone = remaining === 0;
+                remainingHTML += `
+                    <div class="remaining-card ${allDone ? 'all-done' : ''}">
+                        <span class="rc-label">${label}</span>
+                        <span class="rc-count"><strong>${remaining}</strong> / ${totalTags} remaining</span>
+                    </div>
+                `;
+            });
+            document.getElementById('remainingGrid').innerHTML = remainingHTML;
+
+            // Label Breakdown with issue details
+            let labelHTML = '';
+            LABELS.forEach(label => {
+                const d = labelData[label];
+                if (!d || d.total === 0) return;
+                const pct = {
+                    pass: (d.PASS / d.total * 100).toFixed(0),
+                    fail: (d.FAIL / d.total * 100).toFixed(0),
+                    na: (d.NA / d.total * 100).toFixed(0),
+                    review: (d.REVIEW / d.total * 100).toFixed(0)
+                };
+
+                // Build issue details table for FAIL and REVIEW tags
+                const issueRecords = (labelRecords[label] || []).filter(r => r.status === 'FAIL' || r.status === 'REVIEW' || r.status === 'NA');
+                let issueTableHTML = '';
+                if (issueRecords.length > 0) {
+                    let rows = '';
+                    issueRecords.forEach(r => {
+                        const statusClass = r.status === 'FAIL' ? 'status-fail' : r.status === 'NA' ? 'status-na' : 'status-review';
+                        const statusLabel = r.status === 'FAIL' ? '❌ FAIL' : r.status === 'NA' ? '⬜ NA' : '🔍 Review';
+                        const commentDisplay = r.comment ? r.comment.replace(/\n/g, '<br>') : '—';
+                        rows += `<tr>
+                            <td>${r.tagName}</td>
+                            <td><span class="status-pill ${statusClass}">${statusLabel}</span></td>
+                            <td>${r.owner}</td>
+                            <td class="comment-text">${commentDisplay}</td>
+                        </tr>`;
+                    });
+                    issueTableHTML = `
+                        <div class="issue-details" id="issues-${label.replace(/\s/g, '-')}">
+                            <table class="issue-table">
+                                <tr><th>Tag Name</th><th>Status</th><th>Owner</th><th>Issue / Comment</th></tr>
+                                ${rows}
+                            </table>
+                        </div>
+                    `;
+                }
+
+                labelHTML += `
+                    <div class="label-section">
+                        <div class="label-header">
+                            <h3>🏷️ ${label}</h3>
+                            <div class="label-stats">
+                                <span class="stat-badge badge-pass">✅ ${d.PASS}</span>
+                                <span class="stat-badge badge-fail">❌ ${d.FAIL}</span>
+                                <span class="stat-badge badge-na">⬜ ${d.NA}</span>
+                                ${d.REVIEW > 0 ? `<span class="stat-badge badge-review">🔍 ${d.REVIEW}</span>` : ''}
+                            </div>
+                        </div>
+                        <div style="display:flex;gap:24px;margin-bottom:12px;font-size:13px;color:#555;flex-wrap:wrap;">
+                            <span>📦 Total Tags: <strong>${parsedData.totalTagsPerLabel[label]}</strong></span>
+                            <span>🔎 Validated on Date: <strong>${d.total}</strong></span>
+                            <span>✅ All-time Validated: <strong>${parsedData.validatedCountPerLabel[label]}</strong></span>
+                            <span>⏳ Remaining: <strong>${parsedData.totalTagsPerLabel[label] - parsedData.validatedCountPerLabel[label]} out of ${parsedData.totalTagsPerLabel[label]}</strong></span>
+                        </div>
+                        <div class="progress-bar">
+                            <div class="progress-pass" style="width:${pct.pass}%"></div>
+                            <div class="progress-fail" style="width:${pct.fail}%"></div>
+                            <div class="progress-na" style="width:${pct.na}%"></div>
+                            <div class="progress-review" style="width:${pct.review}%"></div>
+                        </div>
+                        ${issueRecords.length > 0 ? `<button class="toggle-details" onclick="toggleIssues('${label.replace(/\s/g, '-')}', this)">▼ Show Issue Details (${issueRecords.length})</button>` : ''}
+                        ${issueTableHTML}
+                    </div>
+                `;
+            });
+            document.getElementById('labelBreakdown').innerHTML = labelHTML;
+
+            // Hide all issue details by default
+            document.querySelectorAll('.issue-details').forEach(el => el.style.display = 'none');
+
+            // Owner Breakdown
+            let ownerHTML = '';
+            Object.keys(ownerData).sort().forEach(owner => {
+                let tableRows = '';
+                Object.keys(ownerData[owner]).forEach(label => {
+                    const d = ownerData[owner][label];
+                    if (d.total === 0) return;
+                    tableRows += `<tr><td>${label}</td><td style="color:#10b981">${d.PASS}</td><td style="color:#ef4444">${d.FAIL}</td><td style="color:#9ca3af">${d.NA}</td><td>${d.total}</td></tr>`;
+                });
+                if (tableRows) {
+                    ownerHTML += `
+                        <div class="owner-card">
+                            <h4>👤 ${owner}</h4>
+                            <table class="owner-table">
+                                <tr><th>Label</th><th>Pass</th><th>Fail</th><th>NA</th><th>Total</th></tr>
+                                ${tableRows}
+                            </table>
+                        </div>
+                    `;
+                }
+            });
+            document.getElementById('ownerBreakdown').innerHTML = ownerHTML;
+            renderChart(labelData);
+        }
+
+        function toggleIssues(labelId, btn) {
+            const el = document.getElementById('issues-' + labelId);
+            if (el.style.display === 'none') {
+                el.style.display = 'block';
+                btn.textContent = btn.textContent.replace('▼ Show', '▲ Hide');
+            } else {
+                el.style.display = 'none';
+                btn.textContent = btn.textContent.replace('▲ Hide', '▼ Show');
+            }
+        }
+
+        function renderChart(labelData) {
+            const ctx = document.getElementById('labelChart').getContext('2d');
+            if (chartInstance) chartInstance.destroy();
+            const chartLabels = [], passData = [], failData = [], naData = [];
+            LABELS.forEach(label => {
+                if (labelData[label] && labelData[label].total > 0) {
+                    chartLabels.push(label);
+                    passData.push(labelData[label].PASS);
+                    failData.push(labelData[label].FAIL);
+                    naData.push(labelData[label].NA);
+                }
+            });
+            chartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: chartLabels,
+                    datasets: [
+                        { label: 'Pass', data: passData, backgroundColor: '#10b981' },
+                        { label: 'Fail', data: failData, backgroundColor: '#ef4444' },
+                        { label: 'NA', data: naData, backgroundColor: '#d1d5db' }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    plugins: { legend: { position: 'top' } },
+                    scales: {
+                        x: { stacked: true, ticks: { maxRotation: 45 } },
+                        y: { stacked: true, beginAtZero: true }
+                    }
+                }
+            });
+        }
+
+        function copyToClipboard() {
+            const dateVal = document.getElementById('dateFilter').value;
+            const labelVal = document.getElementById('labelFilter').value;
+            const ownerVal = document.getElementById('ownerFilter').value;
+
+            let filtered = parsedData.records;
+            if (dateVal !== 'all') filtered = filtered.filter(r => r.startDate === dateVal);
+            if (labelVal !== 'all') filtered = filtered.filter(r => r.label === labelVal);
+            if (ownerVal !== 'all') filtered = filtered.filter(r => r.owner === ownerVal);
+
+            const labelData = {};
+            const labelRecords = {};
+            filtered.forEach(r => {
+                if (!labelData[r.label]) labelData[r.label] = { PASS: 0, FAIL: 0, NA: 0, REVIEW: 0, total: 0 };
+                if (!labelRecords[r.label]) labelRecords[r.label] = [];
+                labelData[r.label].total++;
+                labelRecords[r.label].push(r);
+                if (r.status === 'PASS') labelData[r.label].PASS++;
+                else if (r.status === 'FAIL') labelData[r.label].FAIL++;
+                else if (r.status === 'NA') labelData[r.label].NA++;
+                else if (r.status === 'REVIEW') labelData[r.label].REVIEW++;
+            });
+
+            let text = `📋 sGTM Migration — QA Validation Update\n`;
+            text += `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n`;
+            text += `📅 Date: ${dateVal !== 'all' ? formatDate(dateVal) : 'All Dates'}\n\n`;
+
+            LABELS.forEach(label => {
+                const d = labelData[label];
+                if (!d || d.total === 0) return;
+                const totalTags = parsedData.totalTagsPerLabel[label];
+                const allTimeValidated = parsedData.validatedCountPerLabel[label];
+                const remaining = totalTags - allTimeValidated;
+                text += `══════════════════════════════════\n`;
+                text += `🏷️ ${label}\n`;
+                text += `══════════════════════════════════\n`;
+                text += `📦 Total Tags: ${totalTags}\n`;
+                text += `🔎 Validated on Date: ${d.total}\n`;
+                text += `✅ Passed: ${d.PASS}\n`;
+                text += `❌ Failed: ${d.FAIL}\n`;
+                text += `⬜ NA: ${d.NA}\n`;
+                if (d.REVIEW > 0) text += `🔍 Review: ${d.REVIEW}\n`;
+                const rate = (d.PASS + d.FAIL) > 0 ? ((d.PASS / (d.PASS + d.FAIL)) * 100).toFixed(1) : '0.0';
+                text += `📈 Pass Rate: ${rate}%\n`;
+                text += `⏳ Remaining: ${remaining} out of ${totalTags}\n`;
+
+                // Add issue details for failed tags
+                const failedTags = (labelRecords[label] || []).filter(r => r.status === 'FAIL');
+                if (failedTags.length > 0) {
+                    text += `\n❌ Issues:\n`;
+                    failedTags.forEach(r => {
+                        text += `  • ${r.tagName}`;
+                        if (r.comment) text += ` → ${r.comment}`;
+                        text += `\n`;
+                    });
+                }
+                text += `\n`;
+            });
+
+            navigator.clipboard.writeText(text).then(() => {
+                showToast('Copied to clipboard!');
+            });
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            toast.textContent = msg;
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 2500);
+        }
+
+        function downloadAsImage() {
+            const dashboard = document.getElementById('dashboardContent');
+            // Temporarily expand all issue details for the screenshot
+            const hiddenDetails = [];
+            document.querySelectorAll('.issue-details').forEach(el => {
+                if (el.style.display === 'none') {
+                    hiddenDetails.push(el);
+                }
+            });
+
+            showToast('Generating image...');
+
+            html2canvas(dashboard, {
+                backgroundColor: '#f0f2f5',
+                scale: 2,
+                useCORS: true,
+                logging: false,
+                windowWidth: 1400
+            }).then(canvas => {
+                const link = document.createElement('a');
+                const dateVal = document.getElementById('dateFilter').value;
+                const datePart = dateVal !== 'all' ? dateVal.replace(/\//g, '-') : 'all-dates';
+                link.download = `DLR-Validation-Report-${datePart}.png`;
+                link.href = canvas.toDataURL('image/png');
+                link.click();
+                showToast('Image downloaded!');
+            }).catch(err => {
+                showToast('Error generating image');
+                console.error(err);
+            });
+        }
+    </script>
+</body>
+</html>
